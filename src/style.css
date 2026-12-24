@@ -2,7 +2,7 @@
   color-scheme: light dark;
   --page: #edf0f2; --surface: #fff; --sunk: #e1e6ea; --ink: #18222b; --soft: #52616d;
   --line: #c7d0d7; --accent: #1f4f82; --on-accent: #fff; --accent-soft: #dce8f4;
-  --warn: #7a4300; --warn-bg: #fdeed3; --bench: #cfd7dd; --cut: #d3202c;
+  --warn: #7a4300; --warn-bg: #fdeed3; --bench: #cfd7dd; --cut: #d3202c; --glue: #1583e0;
   --display: 'Barlow Semi Condensed', 'Arial Narrow', sans-serif;
   font: 400 16px/1.5 Barlow, system-ui, sans-serif;
 }
@@ -10,7 +10,7 @@
   :root {
     --page: #11181e; --surface: #1a232b; --sunk: #26323c; --ink: #e8edf1; --soft: #a2b1bd;
     --line: #394853; --accent: #8fbdeb; --on-accent: #0d1a27; --accent-soft: #21384f;
-    --warn: #ffd89b; --warn-bg: #3d2d12; --bench: #0b1014; --cut: #ff6b70;
+    --warn: #ffd89b; --warn-bg: #3d2d12; --bench: #0b1014; --cut: #ff6b70; --glue: #4eb0ff;
   }
 }
 * { box-sizing: border-box; }
@@ -117,6 +117,13 @@ td small { display: block; }
 .drawing figcaption { padding: .375rem 0 0; font-size: .875rem; color: var(--soft); justify-content: start; text-align: left; }
 .piece { stroke: rgb(255 255 255 / .75); stroke-width: 1px; vector-effect: non-scaling-stroke; }
 .cut { stroke: var(--cut); stroke-width: 2px; stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; }
+.tool { fill: var(--sunk); stroke: var(--soft); stroke-width: 1px; vector-effect: non-scaling-stroke; }
+.glue { stroke: var(--glue); stroke-width: 4px; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.arrow line { stroke: var(--ink); stroke-width: 2px; vector-effect: non-scaling-stroke; } .arrow polygon { fill: var(--ink); }
+.key { display: flex; flex-wrap: wrap; gap: .25rem 1rem; font-size: .875rem; color: var(--soft); }
+.key span { display: inline-flex; align-items: center; gap: .375rem; } .key i { font-style: normal; }
+.kglue { width: 20px; height: 4px; border-radius: 2px; background: var(--glue); } .kcut { width: 20px; border-top: 2px dashed var(--cut); }
+.karrow { color: var(--ink); } .ktool { width: 16px; height: 12px; background: var(--sunk); border: 1px solid var(--soft); }
 .dot { fill: #fff; } .drawing text { font-weight: 600; fill: #18222b; }
 
 .total { font: 700 2.75rem/1 var(--display); }

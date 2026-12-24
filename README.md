@@ -23,7 +23,8 @@ npm run build    # type-check and build to dist/
 |---|---|
 | `src/model.ts` | Design data, defaults, validation, files and share links |
 | `src/geometry.ts` | Turns a design into pieces, cut list, volumes and cost |
-| `src/instructions.ts` | Build steps and drawings |
+| `src/instructions.ts` | Build steps |
+| `src/figures.ts` | Exploded, clamping, crosscut and layout drawings for the steps |
 | `src/render.ts` | Canvas preview and PNG |
 
 All lengths are stored in millimetres; units only affect display. The tests check that every pattern

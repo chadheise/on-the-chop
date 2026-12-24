@@ -45,6 +45,8 @@ export interface Plan {
   /** Pattern-specific numbers used by the instructions. */
   strips: Strip[]
   panelWidth: number
+  /** Stacked cubes: y where the first row's panel begins, on its left edge. */
+  panelStart: number
   slant: number
   edge: number
   units: number
@@ -201,7 +203,7 @@ export function makePlan(d: Design): Plan {
 
   const plan = {
     length: d.length, width: d.width, pitch: d.stock, rows: 0, sliceCut,
-    strips: [] as Strip[], panelWidth: 0, slant: 0, edge: e, units: 0, perRow: 0,
+    strips: [] as Strip[], panelWidth: 0, panelStart: 0, slant: 0, edge: e, units: 0, perRow: 0,
     stacks: { count: 0, sticksEach: 0, width: 0 }, lock: null as Plan['lock'],
     batch: { panels: 0, perPanel: 0, panelLength: 0, needed: 0, spare: 0 } as Batch,
   }
@@ -274,6 +276,7 @@ export function makePlan(d: Design): Plan {
       const batch = batchFor(rows, slicePitch, d.maxPanel)
       Object.assign(plan, { rows, length: rows * t, units, batch, panelWidth: units * 3 * e })
       const y0 = -d.edgeTrim + 0.5 * e
+      plan.panelStart = y0 - e
       for (let c = 0; c <= rows; c++)
         for (let k = -1; k <= units; k++) hexAt(c * t, y0 + (k * 3 - (c % 2 ? 1.5 : 0)) * e, (k + 1) * 13)
 
