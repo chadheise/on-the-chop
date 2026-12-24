@@ -194,15 +194,7 @@ export function boardRows(plan: Plan, kind: 'strips' | 'stacked' | 'hexagon' | '
     const x0 = (plan.length - plan.rows * plan.pitch) / 2
     for (const p of plan.polys) put(Math.floor((center(p.pts)[0] - x0) / plan.pitch), p)
   } else {
-    // Keep only the pieces that belong to each glued panel, which starts on a slanted joint.
-    const e = plan.edge, t = plan.pitch
-    const start = plan.panelStart
-    for (const p of plan.polys) {
-      const [x, y] = center(p.pts)
-      const r = Math.floor(x / t)
-      const v = y - ((x - r * t) / t) * 0.5 * e - (start - (r % 2 ? 1.5 * e : 0))
-      if (v > 0 && v < plan.panelWidth) put(r, p)
-    }
+    plan.polys.forEach((p, i) => put(Math.floor(i / (plan.units * 6)), p))
   }
   return rows
 }

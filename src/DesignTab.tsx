@@ -46,7 +46,7 @@ export function DesignTab({ d, plan, set, flip }: { d: Design; plan: Plan; set: 
           <Segmented label="Build method" value={d.cubeMethod} onChange={(cubeMethod) => set({ cubeMethod })}
             options={[{ value: 'stacked', label: 'Stacked strips' }, { value: 'hexagon', label: 'Hexagon logs' }]} />
           <p className="hint">{d.cubeMethod === 'stacked'
-            ? 'Glue boards in stacks of three, cut them at an angle, and line the strips up. Every row has straight edges, so clamping is easy.'
+            ? 'Sandwich each dark wood between light boards, cut the stacks into square-edged strips, and alternate the two sets. Every row has straight edges, so clamping is easy.'
             : 'Glue three diamond sticks into a hexagon, then nest the hexagons. Cube tops are one solid piece.'}</p>
         </section>
       )}

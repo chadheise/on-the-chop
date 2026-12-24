@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { area, clip, makePlan, type Pt } from './geometry'
 import { defaultDesign, fromFile, fromToken, sanitize, toFile, toToken, type Design } from './model'
-import { boardRows } from './figures'
+import { boardRows, bounds } from './figures'
 import { makeSteps } from './instructions'
 import { fieldText, fmt, IN, parseLength } from './units'
 
@@ -140,16 +140,6 @@ describe('instructions', () => {
     const log = steps.find((s) => s.id === 'panel')!.figures!.find((f) => f.caption.startsWith('Odd-row log'))!.polys // starts with triangle C
     for (let i = 0; i < 5; i++) expect(Math.sign(turn(log[i].pts))).toBe(Math.sign(turn(tri[i].pts)))
   })
-  it('draws the stacked cube panel as the board shows it', () => {
-    // Rotating a board row a quarter turn sends (x, y) to (y, -x); the right face must slant the same way.
-    const d = make({ pattern: 'cube', edgeTrim: 0 })
-    const plan = makePlan(d)
-    const slant = (pts: Pt[]) => Math.sign((pts[1][0] - pts[0][0]) * (pts[1][1] - pts[0][1]))
-    const face = plan.polys.find((p) => p.wood === d.cubeWoods.right)!.pts.map(([x, y]) => [y, -x] as Pt)
-    const drawn = makeSteps(d, plan).find((s) => s.id === 'panel')!.figures![0].polys.find((p) => p.wood === d.cubeWoods.right)!.pts
-    expect(slant([drawn[1], drawn[2]])).toBe(slant([face[0], face[1]]))
-  })
-
   for (const [name, over] of cases) for (const size of [{}, { length: 200, width: 700, stock: 12 }, { length: 80, width: 80, stock: 30 }]) {
     it(`${name} drawings are sound ${JSON.stringify(size)}`, () => {
       const d = make({ ...over, ...size })
@@ -175,5 +165,37 @@ describe('instructions', () => {
     const d = make({})
     const fig = makeSteps(d, makePlan(d)).find((s) => s.id === 'triangles')!.figures!.at(-1)!
     expect(fig.labels!.map((l) => l.text).sort().join('')).toBe('ABCDEF')
+  })
+
+  it('builds stacked cubes from square-edged strips in two alternating sets', () => {
+    const d = make({ pattern: 'cube' })
+    const plan = makePlan(d)
+    const { top, left, right } = d.cubeWoods
+    const count = (w: string) => plan.parts.filter((p) => p.wood === w).reduce((n, p) => n + p.count, 0)
+    expect(count(left)).toBe(count(right))
+    expect(count(top)).toBe(2 * (count(left) + count(right)))
+    const strips = makeSteps(d, plan).find((s) => s.id === 'panel')!.figures![0].polys
+    for (let i = 0; i < 12; i += 3) {
+      const group = strips.slice(i, i + 3)
+      expect(group.map((p) => p.wood)).toEqual([top, i % 2 ? left : right, top])
+      const b = bounds(group)
+      expect(b.x1 - b.x0).toBeCloseTo(1.5 * plan.edge)
+      expect(b.y1 - b.y0).toBeCloseTo(d.stock)
+      expect(group.reduce((n, p) => n + area(p.pts), 0)).toBeCloseTo(1.5 * plan.edge * d.stock) // fills the rectangle
+    }
+  })
+  it('makes every second cube row by spinning the same slice end for end', () => {
+    const plan = makePlan(make({ pattern: 'cube' }))
+    const [first, second] = boardRows(plan, 'stacked')
+    const key = (p: { pts: Pt[]; wood: string | null }) => p.wood + p.pts.map(([x, y]) => `${Math.round(x * 100)},${Math.round(y * 100)}`).sort().join(' ')
+    // A half turn about the center of row 1, then moved over one row.
+    const spun = first.map((p) => ({ ...p, pts: p.pts.map(([x, y]) => [2 * plan.pitch - x, plan.width - y] as Pt) }))
+    expect(spun.map(key).sort()).toEqual(second.map(key).sort())
+  })
+  it('shows the same cubes from either build method', () => {
+    // Areas by wood must match to within the edge pieces.
+    const share = (cubeMethod: 'stacked' | 'hexagon') => makePlan(make({ pattern: 'cube', cubeMethod, length: 900, width: 700 })).costs.map((c) => c.finished)
+    const [s, h] = [share('stacked'), share('hexagon')]
+    for (const list of [s, h]) for (const v of list) expect(v / (list[0] + list[1] + list[2])).toBeCloseTo(1 / 3, 1)
   })
 })
