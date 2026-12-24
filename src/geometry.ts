@@ -51,6 +51,7 @@ export interface Plan {
   edge: number
   units: number
   perRow: number
+  /** Stacked cubes: stacks per color set, and the strips cut from each. */
   stacks: { count: number; sticksEach: number; width: number }
   lock: { a: number; side: number; pitch: number; even: Tri[]; odd: Tri[]; evenBatch: Batch; oddBatch: Batch } | null
 }
@@ -282,17 +283,17 @@ export function makePlan(d: Design): Plan {
 
       const sticks = units * batch.panels
       const each = e + bevelKerf
-      const lead = 3 * t * TAN30 + bevelKerf
+      const lead = 2 * t * TAN30 + bevelKerf
       const perStack = Math.max(1, Math.floor((152.4 - lead) / each))
       const count = Math.ceil(sticks / perStack)
       const sticksEach = Math.ceil(sticks / count)
       const width = sticksEach * each + lead
       plan.stacks = { count, sticksEach, width }
       const board = { shape: 'Flat board', thickness: t, length: batch.panelLength, width, uses: width + d.kerf }
-      parts.push({ ...board, label: 'Outer stack board (cube tops)', wood: top, count: count * 2 })
-      parts.push({ ...board, label: 'Middle stack board (right faces)', wood: right, count })
-      parts.push({ label: 'Single diamond stick (left faces)', shape: '60° diamond', wood: left, count: sticks, width: e, thickness: t, length: batch.panelLength, uses: e + bevelKerf })
-      if (3 * t > 66) warnings.push('A three-board stack this thick is more than a 10" table saw can cut with the blade tilted 30°. Use thinner stock, a bandsaw, or the hexagon method.')
+      parts.push({ ...board, label: 'Stack board (cube tops, both sets)', wood: top, count: count * 2 })
+      parts.push({ ...board, label: 'Stack board (right faces, set 1)', wood: right, count })
+      parts.push({ ...board, label: 'Stack board (left faces, set 2)', wood: left, count })
+      if (2 * t > 66) warnings.push('A two-board stack this thick is more than a 10" table saw can cut with the blade tilted 30°. Use thinner stock, a bandsaw, or the hexagon method.')
     } else {
       const rows = Math.ceil((d.width + 2 * d.edgeTrim - e) / (1.5 * e) - 1e-6) + 1
       const perRow = Math.ceil((d.length + 2 * d.edgeTrim + t) / (2 * t) - 1e-6)

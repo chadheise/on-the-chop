@@ -129,15 +129,17 @@ export function makeSteps(d: Design, plan: Plan): Step[] {
     const { top, left, right } = d.cubeWoods
     const sticks = plan.units * b.panels
     const s = plan.stacks
-    const H = 3 * t
+    const H = 2 * t
     const lean = H * TAN30
     const cutStep = e + d.kerf / S60
-    const stackW = s.width
-    const cuts: [Pt, Pt][] = Array.from({ length: s.sticksEach + 1 }, (_, i) => [[lean + i * cutStep, -4], [i * cutStep - 4 * TAN30, H + 4]] as [Pt, Pt])
-    // One stick, shown lying on its sawn face.
-    const dia = (i: number): Pt[] => [[i * e + t * TAN30, 0], [(i + 1) * e + t * TAN30, 0], [(i + 1) * e, t], [i * e, t]]
-    const stick = [0, 1, 2].map((i) => ({ pts: dia(i), wood: i === 1 ? right : top }))
-    const trims: [Pt, Pt][] = [0, 2].map((i) => [[i * e + t * TAN30, 0], [(i + 1) * e, t]] as [Pt, Pt])
+    const cuts: Line[] = Array.from({ length: s.sticksEach + 1 }, (_, i): Line => [[i * cutStep - 4 * TAN30, -4], [lean + i * cutStep + 4 * TAN30, H + 4]])
+    const stacked = (lower: string, caption: string): Figure => ({ caption, polys: [top, lower].map((w, i) => ({ pts: rect(0, i * t, s.width, t), wood: w })), cuts })
+    // One strip lying on its sawn face: the half diamond that stays, the half trimmed off, and the full diamond.
+    const half: Pt[] = [[0, t], [e, t], [e / 2, 0]]
+    const waste: Pt[] = [[0, t], [e / 2, 0], [-e / 2, 0]]
+    const full: Pt[] = [[e, t], [2 * e, t], [1.5 * e, 0], [e / 2, 0]]
+    const whole = (w: string, caption: string): Figure => ({ caption, polys: [{ pts: [[0, t], [e, t], [e / 2, 0], [-e / 2, 0]], wood: top }, { pts: full, wood: w }], cuts: [[[0, t], [e / 2, 0]]] })
+    const trimmed = (w: string, caption: string): Figure => ({ caption, polys: [{ pts: half, wood: top }, { pts: full, wood: w }, ...shift([{ pts: waste, wood: null, tool: true }], -t * 0.4, 0)] })
     const row: Figure['polys'] = []
     for (let k = 0; k < plan.units; k++) {
       const X = k * 3 * e, q = e / 2
@@ -147,53 +149,40 @@ export function makeSteps(d: Design, plan: Plan): Step[] {
       row.push({ pts: [[X + 2 * e, 0], [X + 3 * e, 0], [X + 3.5 * e, t], [X + 2.5 * e, t]], wood: left })
     }
     const panel = row.map((p) => ({ ...p, pts: p.pts.map(([x, y]) => [x, t - y] as Pt) }))
-    const pairs = Array.from({ length: plan.units }, (_, k) => [panel.slice(k * 4, k * 4 + 3), panel.slice(k * 4 + 3, k * 4 + 4)]).flat()
+    const pairs = Array.from({ length: plan.units }, (_, k) => [panel.slice(k * 4, k * 4 + 2), panel.slice(k * 4 + 2, k * 4 + 4)]).flat()
     steps.push({
-      id: 'stack', title: `Glue-up 1: ${plural(s.count, 'stack')} of three`,
-      body: [`Glue three boards face to face: ${wood(top)}, ${wood(right)}, ${wood(top)}. Each board is ${f(t)} thick, ${f(s.width)} wide and ${f(b.panelLength)} long. Make ${plural(s.count, 'stack')}.`],
+      id: 'stack', title: 'Glue-up 1: two sets of two-wood stacks',
+      body: [`Set 1: glue ${wood(top)} to ${wood(right)}, face to face. Set 2: glue ${wood(top)} to ${wood(left)}. Make ${plural(s.count, 'stack')} of each set.`,
+        `Every board is ${f(t)} thick, ${f(s.width)} wide and ${f(b.panelLength)} long.`],
       jig: 'Thick, flat cauls top and bottom, with clamps every 6" (150 mm).',
       tips: ['A pinch of table salt or two brad nails in the waste at each end stops the boards sliding. Keep nails well clear of every saw cut.',
-        'Do not plane the stack afterward. All three layers must stay the same thickness.'],
-      figures: [stackApart([top, right, top], stackW, t, 'End view: glue the three boards face to face'), { caption: 'Glued stack, with the angled cuts to come', polys: [top, right, top].map((w, i) => ({ pts: rect(0, i * t, stackW, t), wood: w })), cuts }],
+        'Do not plane the stacks afterward. Every layer must stay the same thickness.'],
+      figures: [stackApart([top, right], s.width, t, 'Set 1, end view'), stackApart([top, left], s.width, t, 'Set 2, end view')],
     })
     steps.push({
-      id: 'slab', title: 'Cut the stacks into angled strips',
-      body: [`Tilt the blade 30° and rip each stack into strips. Make one cleanup pass to establish the angle, then set the fence for ${f(e)} measured along the face of the stack. Cut ${plural(sticks, 'strip')} in total${s.count > 1 ? `, up to ${s.sticksEach} per stack` : ''}.`,
-        `Each strip is ${f(t)} thick and shows three identical diamonds in a line.`],
+      id: 'slab', title: 'Cut both sets into angled strips',
+      body: [`Tilt the blade 30° and rip each stack into strips. Make one cleanup pass to establish the angle, then set the fence for ${f(e)} measured along the face of the stack. Cut ${plural(sticks, 'strip')} from each set${s.count > 1 ? `, up to ${s.sticksEach} per stack` : ''}.`,
+        `Each strip is ${f(t)} thick and shows two matching diamonds: one ${wood(top)}, and one ${wood(right)} (set 1) or ${wood(left)} (set 2).`],
       jig: 'Digital angle gauge and a tall sacrificial fence. A bandsaw with a tilted table also works; clean up the faces with a light sanding pass.',
-      tips: [`Check the first strip: the diamond's four sides should all measure ${f(e)}.`],
-      safety: `The blade must cut through ${f(3 * t / S60)} of wood at an angle. Take it in two passes if your saw labors, with the blade tilted away from the fence.`,
-      figures: [{ caption: 'One strip lying flat, with the two trim cuts', polys: stick, cuts: trims }],
+      tips: [`Check the first strip: the diamond's four sides should all measure ${f(e)}.`, 'Cut both sets at the same fence setting.'],
+      safety: `The blade must cut through ${f(H / S60)} of wood at an angle. Take it in two passes if your saw labors, with the blade tilted away from the fence.`,
+      figures: [stacked(right, 'Set 1 cuts, end view'), stacked(left, 'Set 2 cuts, end view')],
     })
     steps.push({
-      id: 'trim', title: 'Trim both ends of each strip',
-      body: [`Lay a strip on its sawn face. With the blade still at 30°, cut each outer ${wood(top)} diamond in half, corner to corner across its short diagonal. Do both ends of all ${plural(sticks, 'strip')}. The two new edges are parallel and slant the opposite way to the glue lines.`,
-        `Each trimmed strip measures ${f(2 * e)} across its face: half a diamond of ${wood(top)}, a full diamond of ${wood(right)}, then another half of ${wood(top)}.`],
+      id: 'trim', title: `Trim the ${wood(top)} end of each strip`,
+      body: [`Lay a strip on its sawn face. With the blade still at 30°, cut the ${wood(top)} diamond in half, corner to corner across its short diagonal. Make this one cut on all ${sticks * 2} strips, and leave the other diamond whole.`,
+        `Each strip is now a trapezoid ${f(2 * e)} across its wide face: half a diamond of ${wood(top)} and a full diamond of ${wood(right)} or ${wood(left)}. Both sets are the same shape.`],
       jig: 'Sacrificial fence with a stop, or a narrow carrier board with a cleat that holds the strip at the same place for each cut.',
       tips: ['Cut a test strip first. The kerf must fall on the waste side of the diagonal.', `The offcuts are small ${wood(top)} triangles. The cost estimate counts them as waste.`],
-      figures: [{
-        caption: 'Keep the middle piece. The gray ends are offcuts.',
-        polys: [
-          { wood: top, pts: [[e / 2, 0], [1.5 * e, 0], [e, t]] },
-          stick[1],
-          { wood: top, pts: [[2.5 * e, 0], [3 * e, t], [2 * e, t]] },
-          ...shift([{ wood: null, tool: true, pts: [[e / 2, 0], [e, t], [0, t]] }], -t * 0.4, 0),
-          ...shift([{ wood: null, tool: true, pts: [[2.5 * e, 0], [3.5 * e, 0], [3 * e, t]] }], t * 0.4, 0),
-        ],
-      }],
+      figures: [whole(right, 'Set 1: where to cut'), whole(left, 'Set 2: where to cut'), trimmed(right, 'Set 1 trimmed. Gray is the offcut.'), trimmed(left, 'Set 2 trimmed. Gray is the offcut.')],
     })
     steps.push({
-      id: 'single', title: `Rip the single ${wood(left)} diamonds`,
-      body: [`With the same 30° tilt and ${f(e)} fence setting, rip ${plural(sticks, 'stick')} of ${wood(left)}, ${f(b.panelLength)} long. Keep the same face down for every pass so both edges stay parallel.`],
-      safety: 'Use a push block that supports the full stick, and tilt the blade away from the fence.',
-      figures: [ripFigure(left, t, e, e / 2, false, 'End view: every cut slants the same way')],
-    })
-    steps.push({
-      id: 'panel', title: `Glue-up 2: ${b.panels === 1 ? 'the row panel' : `${b.panels} row panels`}`,
-      body: [`Alternate one trimmed strip and one ${wood(left)} stick until you have ${plan.units} of each. All the joints slant the same way. Glue them into a flat panel ${f(t)} thick and about ${f(plan.panelWidth)} wide.`],
+      id: 'panel', title: `Glue-up 2: alternate the sets into ${b.panels === 1 ? 'a row panel' : `${b.panels} row panels`}`,
+      body: [`Lay a set 1 strip wide face down. Turn a set 2 strip over, wide face up, so it drops in beside it with its ${wood(top)} half against the ${wood(right)}. Keep alternating until you have ${plan.units} of each set per panel.`,
+        `Glue them into a flat panel ${f(t)} thick and about ${f(plan.panelWidth)} wide.`],
       jig: 'A flat, waxed board with a fence along one edge, plus taped cauls across the top.',
-      tips: ['Mark the end that matches the drawing. Seen from the other end, the left and right faces swap.', 'Lightly tighten the cauls before the bar clamps, because slanted joints like to ride up.', 'Scrape off glue while it is rubbery. Sand the faces only enough to clean them, since the panel must stay the same thickness.'],
-      figures: [layout(pairs.slice(0, 4), 'End view: trimmed strips (1) and single sticks (2) alternate', ['1', '2', '1', '2']), clamped(panel, 'Whole row panel, clamped')],
+      tips: [`Check the order along the panel: ${wood(top)}, ${wood(right)}, ${wood(top)}, ${wood(left)}, then repeat.`, 'Mark the end that matches the drawing. Seen from the other end, the left and right faces swap.', 'Lightly tighten the cauls before the bar clamps, because slanted joints like to ride up.', 'Scrape off glue while it is rubbery. Sand the faces only enough to clean them, since the panel must stay the same thickness.'],
+      figures: [layout(pairs.slice(0, 4), 'End view: set 1 and set 2 strips alternate', ['1', '2', '1', '2']), clamped(panel, 'Whole row panel, clamped')],
     })
     steps.push(crosscut(b.panels === 1 ? 'the row panel' : 'each row panel', countText(b), [cutPanel(panel)]))
     steps.push({

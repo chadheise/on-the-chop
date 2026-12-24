@@ -176,4 +176,19 @@ describe('instructions', () => {
     const fig = makeSteps(d, makePlan(d)).find((s) => s.id === 'triangles')!.figures!.at(-1)!
     expect(fig.labels!.map((l) => l.text).sort().join('')).toBe('ABCDEF')
   })
+
+  it('builds stacked cubes from two matching sets of two-wood strips', () => {
+    const d = make({ pattern: 'cube' })
+    const plan = makePlan(d)
+    const { top, left, right } = d.cubeWoods
+    const count = (w: string) => plan.parts.filter((p) => p.wood === w).reduce((n, p) => n + p.count, 0)
+    expect(count(left)).toBe(count(right))
+    expect(count(top)).toBe(count(left) + count(right))
+    expect(plan.stacks.count * plan.stacks.sticksEach).toBeGreaterThanOrEqual(plan.units * plan.batch.panels)
+    const steps = makeSteps(d, plan)
+    const apart = steps.find((s) => s.id === 'panel')!.figures![0].polys
+    expect(apart.map((p) => p.wood)).toEqual([top, right, top, left, top, right, top, left])
+    // Both strips are the same trapezoid, 1.5 diamonds in area.
+    for (const i of [0, 2, 4, 6]) expect((area(apart[i].pts) + area(apart[i + 1].pts)) / (1.5 * plan.edge * d.stock)).toBeCloseTo(1)
+  })
 })
