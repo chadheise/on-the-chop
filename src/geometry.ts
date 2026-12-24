@@ -45,8 +45,6 @@ export interface Plan {
   /** Pattern-specific numbers used by the instructions. */
   strips: Strip[]
   panelWidth: number
-  /** Stacked cubes: y where the first row's panel begins, on its left edge. */
-  panelStart: number
   slant: number
   edge: number
   units: number
@@ -204,7 +202,7 @@ export function makePlan(d: Design): Plan {
 
   const plan = {
     length: d.length, width: d.width, pitch: d.stock, rows: 0, sliceCut,
-    strips: [] as Strip[], panelWidth: 0, panelStart: 0, slant: 0, edge: e, units: 0, perRow: 0,
+    strips: [] as Strip[], panelWidth: 0, slant: 0, edge: e, units: 0, perRow: 0,
     stacks: { count: 0, sticksEach: 0, width: 0 }, lock: null as Plan['lock'],
     batch: { panels: 0, perPanel: 0, panelLength: 0, needed: 0, spare: 0 } as Batch,
   }
@@ -264,36 +262,41 @@ export function makePlan(d: Design): Plan {
     const stacked = d.cubeMethod === 'stacked'
     const hexAt = (cx: number, cy: number, seed: number) => {
       const P = (x: number, y: number): Pt => [cx + x * t, cy + y * e]
-      if (stacked) {
-        polys.push({ pts: [P(0, 0), P(1, -0.5), P(0, -1)], wood: top, seed })
-        polys.push({ pts: [P(0, 0), P(0, -1), P(-1, -0.5)], wood: top, seed: seed + 5 })
-      } else polys.push({ pts: [P(0, 0), P(1, -0.5), P(0, -1), P(-1, -0.5)], wood: top, seed })
+      polys.push({ pts: [P(0, 0), P(1, -0.5), P(0, -1), P(-1, -0.5)], wood: top, seed })
       polys.push({ pts: [P(0, 0), P(1, -0.5), P(1, 0.5), P(0, 1)], wood: right, seed: seed + 1 })
       polys.push({ pts: [P(0, 0), P(0, 1), P(-1, 0.5), P(-1, -0.5)], wood: left, seed: seed + 2 })
     }
     if (stacked) {
       const rows = Math.max(1, Math.round(d.length / t))
-      const units = Math.ceil((d.width + 2 * d.edgeTrim + 2 * e) / (3 * e) - 1e-6)
+      const units = Math.ceil((d.width + 2 * d.edgeTrim) / (3 * e) - 1e-6)
       const batch = batchFor(rows, slicePitch, d.maxPanel)
       Object.assign(plan, { rows, length: rows * t, units, batch, panelWidth: units * 3 * e })
-      const y0 = -d.edgeTrim + 0.5 * e
-      plan.panelStart = y0 - e
-      for (let c = 0; c <= rows; c++)
-        for (let k = -1; k <= units; k++) hexAt(c * t, y0 + (k * 3 - (c % 2 ? 1.5 : 0)) * e, (k + 1) * 13)
+      // Square-edged strips, t x 1.5e: a half triangle, a full dark diamond, a half triangle.
+      // Set 1 and set 2 alternate down each row and trade places in the next one.
+      const y0 = (d.width - units * 3 * e) / 2
+      for (let c = 0; c < rows; c++)
+        for (let k = 0; k < units * 2; k++) {
+          const one = (c + k) % 2 === 0
+          const P = (x: number, y: number): Pt => [(c + (one ? x : 1 - x)) * t, y0 + (k * 1.5 + y) * e]
+          const seed = (c % 2 ? units * 2 - 1 - k : k) * 7
+          polys.push({ pts: [P(0, 0), P(1, 0), P(0, 0.5)], wood: top, seed })
+          polys.push({ pts: [P(0, 0.5), P(1, 0), P(1, 1), P(0, 1.5)], wood: one ? right : left, seed: seed + 1 })
+          polys.push({ pts: [P(1, 1), P(1, 1.5), P(0, 1.5)], wood: top, seed: seed + 2 })
+        }
 
       const sticks = units * batch.panels
       const each = e + bevelKerf
-      const lead = 2 * t * TAN30 + bevelKerf
+      const lead = 3 * t * TAN30 + bevelKerf
       const perStack = Math.max(1, Math.floor((152.4 - lead) / each))
       const count = Math.ceil(sticks / perStack)
       const sticksEach = Math.ceil(sticks / count)
       const width = sticksEach * each + lead
       plan.stacks = { count, sticksEach, width }
       const board = { shape: 'Flat board', thickness: t, length: batch.panelLength, width, uses: width + d.kerf }
-      parts.push({ ...board, label: 'Stack board (cube tops, both sets)', wood: top, count: count * 2 })
-      parts.push({ ...board, label: 'Stack board (right faces, set 1)', wood: right, count })
-      parts.push({ ...board, label: 'Stack board (left faces, set 2)', wood: left, count })
-      if (2 * t > 66) warnings.push('A two-board stack this thick is more than a 10" table saw can cut with the blade tilted 30°. Use thinner stock, a bandsaw, or the hexagon method.')
+      parts.push({ ...board, label: 'Outer stack board (cube tops, both sets)', wood: top, count: count * 4 })
+      parts.push({ ...board, label: 'Middle stack board (right faces, set 1)', wood: right, count })
+      parts.push({ ...board, label: 'Middle stack board (left faces, set 2)', wood: left, count })
+      if (3 * t > 66) warnings.push('A three-board stack this thick is more than a 10" table saw can cut with the blade tilted 30°. Use thinner stock, a bandsaw, or the hexagon method.')
     } else {
       const rows = Math.ceil((d.width + 2 * d.edgeTrim - e) / (1.5 * e) - 1e-6) + 1
       const perRow = Math.ceil((d.length + 2 * d.edgeTrim + t) / (2 * t) - 1e-6)
