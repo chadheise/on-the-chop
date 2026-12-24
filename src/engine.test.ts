@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { area, clip, makePlan, type Pt } from './geometry'
 import { defaultDesign, fromFile, fromToken, sanitize, toFile, toToken, type Design } from './model'
+import { boardRows } from './figures'
 import { makeSteps } from './instructions'
 import { fieldText, fmt, IN, parseLength } from './units'
 
@@ -135,8 +136,8 @@ describe('instructions', () => {
   it('draws row logs unmirrored, matching the triangle drawings', () => {
     const d = make({})
     const steps = makeSteps(d, makePlan(d))
-    const tri = steps.find((s) => s.id === 'triangles')!.figures![2].polys
-    const log = steps.find((s) => s.id === 'panel')!.figures![0].polys // starts with triangle C
+    const tri = steps.find((s) => s.id === 'triangles')!.figures!.find((f) => f.caption === 'Triangle C')!.polys
+    const log = steps.find((s) => s.id === 'panel')!.figures!.find((f) => f.caption.startsWith('Odd-row log'))!.polys // starts with triangle C
     for (let i = 0; i < 5; i++) expect(Math.sign(turn(log[i].pts))).toBe(Math.sign(turn(tri[i].pts)))
   })
   it('draws the stacked cube panel as the board shows it', () => {
@@ -147,5 +148,32 @@ describe('instructions', () => {
     const face = plan.polys.find((p) => p.wood === d.cubeWoods.right)!.pts.map(([x, y]) => [y, -x] as Pt)
     const drawn = makeSteps(d, plan).find((s) => s.id === 'panel')!.figures![0].polys.find((p) => p.wood === d.cubeWoods.right)!.pts
     expect(slant([drawn[1], drawn[2]])).toBe(slant([face[0], face[1]]))
+  })
+
+  for (const [name, over] of cases) for (const size of [{}, { length: 200, width: 700, stock: 12 }, { length: 80, width: 80, stock: 30 }]) {
+    it(`${name} drawings are sound ${JSON.stringify(size)}`, () => {
+      const d = make({ ...over, ...size })
+      for (const s of makeSteps(d, makePlan(d))) for (const f of s.figures ?? []) {
+        expect(f.polys.length, f.caption).toBeGreaterThan(0)
+        const nums = [...f.polys.map((p) => p.pts), ...(f.cuts ?? []), ...(f.glue ?? []), ...(f.arrows ?? []), (f.labels ?? []).map((l) => l.at)].flat(2)
+        expect(nums.every(Number.isFinite), f.caption).toBe(true)
+      }
+    })
+  }
+  it('splits the board into rows that match the glued panels', () => {
+    for (const cubeMethod of ['stacked', 'hexagon'] as const) {
+      const plan = makePlan(make({ pattern: 'cube', cubeMethod }))
+      const rows = boardRows(plan, cubeMethod)
+      expect(rows).toHaveLength(plan.rows)
+      const each = cubeMethod === 'stacked' ? plan.panelWidth * plan.pitch : plan.perRow * 3 * (0.75 * IN) * plan.edge
+      for (const r of rows) expect(r.reduce((n, p) => n + area(p.pts), 0) / each).toBeCloseTo(1, 5)
+    }
+    const lock = makePlan(make({}))
+    boardRows(lock, 'lock').forEach((r, i) => expect(r).toHaveLength((i % 2 ? lock.lock!.odd : lock.lock!.even).length * 5))
+  })
+  it('dry-fits one of each triangle around a corner', () => {
+    const d = make({})
+    const fig = makeSteps(d, makePlan(d)).find((s) => s.id === 'triangles')!.figures!.at(-1)!
+    expect(fig.labels!.map((l) => l.text).sort().join('')).toBe('ABCDEF')
   })
 })
